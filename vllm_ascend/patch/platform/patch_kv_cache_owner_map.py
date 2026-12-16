@@ -63,33 +63,50 @@ def attach_group_owner_stages(
         config.pp_group_owner_stages = owner_stages
 
 
+_PATCHED = False
+
 if vllm_version_is("0.35.0"):
     _OriginalGetKVCacheConfigs = _kv_cache_planning.get_kv_cache_configs
 
     @functools.wraps(_OriginalGetKVCacheConfigs)
     def _get_kv_cache_configs(vllm_config: Any, *args: Any, **kwargs: Any):
+        # Keep the second parameter version-specific: vLLM main calls it
+        # layer_configs, while v0.34.0 calls it kv_cache_specs.
         configs = _OriginalGetKVCacheConfigs(vllm_config, *args, **kwargs)
         attach_group_owner_stages(configs, vllm_config.parallel_config)
         return configs
 
-    _kv_cache_planning.get_kv_cache_configs = _get_kv_cache_configs
-    _engine_core.get_kv_cache_configs = _get_kv_cache_configs
 else:
 
-    def _plan_kv_cache(vllm_config, layer_configs, available_memory, global_kv_cache_groups):
+    def _plan_kv_cache(vllm_config: Any, layer_configs: Any, available_memory: Any, global_kv_cache_groups: Any):
         from vllm.v1.core.kv_cache_planning import plan_kv_cache
 
         from vllm_ascend.models.qwen4_exp.cache_config import is_qsa_hisparse_enabled
 
-        scheduler, workers = plan_kv_cache(vllm_config, layer_configs, available_memory, global_kv_cache_groups)
-        # Core now builds a separate, tensor-free scheduler config. Only the
+        scheduler_config, worker_configs = plan_kv_cache(
+            vllm_config, layer_configs, available_memory, global_kv_cache_groups
+        )
+        # Core builds a separate, tensor-free scheduler config. Only the
         # worker builder sees the transfer role and physical reuse allocation.
         if not is_qsa_hisparse_enabled(vllm_config):
-            scheduler.kv_transfer_config = workers[0].kv_transfer_config
+            scheduler_config.kv_transfer_config = worker_configs[0].kv_transfer_config
             if vllm_config.speculative_config is not None and vllm_config.speculative_config.method == "dspark":
                 # The builder annotates ownership before PP projection.
-                scheduler.dspark_context_group_ids = workers[0].dspark_context_group_ids
-                scheduler.dspark_draft_only_group_ids = workers[0].dspark_draft_only_group_ids
-        return scheduler, workers
+                scheduler_config.dspark_context_group_ids = worker_configs[0].dspark_context_group_ids
+                scheduler_config.dspark_draft_only_group_ids = worker_configs[0].dspark_draft_only_group_ids
+        return scheduler_config, worker_configs
 
-    _engine_core.plan_kv_cache = _plan_kv_cache
+
+def _apply_patch() -> None:
+    global _PATCHED
+    if _PATCHED:
+        return
+    _PATCHED = True
+    if vllm_version_is("0.35.0"):
+        _kv_cache_planning.get_kv_cache_configs = _get_kv_cache_configs
+        _engine_core.get_kv_cache_configs = _get_kv_cache_configs
+    else:
+        _engine_core.plan_kv_cache = _plan_kv_cache
+
+
+_apply_patch()
