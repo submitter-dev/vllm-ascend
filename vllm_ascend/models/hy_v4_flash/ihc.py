@@ -21,6 +21,7 @@ from vllm_ascend.ops.triton.hy_v4_flash.ihc import (
     DECODE_HIDDEN_SIZE,
     fused_ihc_pre_tail,
 )
+from vllm_ascend.utils import vllm_version_is
 
 from .attention_backend import get_flash_attention_metadata
 
@@ -227,8 +228,10 @@ class FlashHCPreLayer(HYV4HCPreLayer):
             gates ``[num_tokens, hc]`` consumed by `HYV4HCPostLayer`.
 
         """
-        if self.hpc_op is not None:
-            return self.hpc_op(x)
+        if vllm_version_is("0.35.0"):
+            hpc_op = self.hpc_op  # type: ignore[attr-defined]
+            if hpc_op is not None:
+                return hpc_op(x)
         shape = x.size()  # [num_tokens, hc, d]
         hc = self.hc_mult
         hc_eps = self.hc_eps
@@ -419,9 +422,11 @@ class FlashHCHeadLayer(HYV4HCHeadLayer):
             The merged hidden state ``[num_tokens, d]``.
 
         """
-        if self.hpc_op is not None:
-            return self.hpc_op(x)
 
+        if vllm_version_is("0.35.0"):
+            hpc_op = self.hpc_op  # type: ignore[attr-defined]
+            if hpc_op is not None:
+                return hpc_op(x)
         shape, x_dtype = x.size(), x.dtype
 
         x = x.flatten(1).float()  # [num_tokens, hc*d]

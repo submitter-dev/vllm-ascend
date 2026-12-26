@@ -8,12 +8,24 @@ from unittest.mock import MagicMock, call, patch
 
 import pytest
 import torch
-from vllm.distributed.ec_transfer.ec_connector.mooncake_store_embedding.store_client import EmbeddingStoreError
 
 from tests.ut.distributed.ec_transfer.test_mooncake_memory import _make_pool
 from vllm_ascend.distributed.ec_transfer.ec_connector.mooncake import store_client as module
 from vllm_ascend.distributed.ec_transfer.ec_connector.mooncake.memory import SafeP2PDeliveryError
 from vllm_ascend.distributed.ec_transfer.ec_connector.mooncake.store_client import AscendMooncakeEmbeddingStoreClient
+from vllm_ascend.utils import vllm_version_is
+
+if vllm_version_is("0.35.0"):
+    from importlib import import_module
+
+    _old_client = import_module("vllm.distributed.ec_transfer.ec_connector.mooncake_store_embedding.store_client")
+    globals().update({"EmbeddingStoreError": _old_client.EmbeddingStoreError})
+else:
+    from vllm.distributed.ec_transfer.ec_connector.mooncake.store import (  # type: ignore[import-not-found]
+        store_client as _current_store_client,
+    )
+
+    EmbeddingStoreError = _current_store_client.EmbeddingStoreError
 
 
 @pytest.fixture(autouse=True)
@@ -297,7 +309,8 @@ def test_model_get_dispatches_while_normal_transfer_waits_for_pool():
     worker._producer_memory = pool
     worker._buffer_device = "cpu"
     worker._producer_pushes = AscendProducerPushManager()
-    worker._bind_push_source = lambda tensor, key: worker._producer_pushes.bind_source(key, tensor, None)
+    bind_source = worker._producer_pushes.bind_source
+    worker._bind_push_source = lambda t, k: bind_source(k, t, None)  # type: ignore[method-assign,assignment]
     worker._reserve_remote = lambda spec: [
         {
             "ready": True,

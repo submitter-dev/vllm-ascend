@@ -11,9 +11,6 @@ from vllm.distributed.ec_transfer.ec_connector.base import (
     ECConnectorBase,
     ECConnectorRole,
 )
-from vllm.distributed.ec_transfer.ec_connector.mooncake_ec_connector import (
-    ECMooncakeConnector,
-)
 
 from vllm_ascend.distributed.ec_transfer.ec_connector.mooncake.scheduler import (
     AscendECMooncakeScheduler,
@@ -21,9 +18,20 @@ from vllm_ascend.distributed.ec_transfer.ec_connector.mooncake.scheduler import 
 from vllm_ascend.distributed.ec_transfer.ec_connector.mooncake.worker import (
     AscendECMooncakeWorker,
 )
+from vllm_ascend.utils import vllm_version_is
 
 if TYPE_CHECKING:
     from vllm.config import VllmConfig
+
+if vllm_version_is("0.35.0"):
+    from importlib import import_module
+
+    _old_connector = import_module("vllm.distributed.ec_transfer.ec_connector.mooncake_ec_connector")
+    globals().update({name: getattr(_old_connector, name) for name in ("ECMooncakeConnector",)})
+else:
+    from vllm.distributed.ec_transfer.ec_connector.mooncake.connector import (  # type: ignore[import-not-found]
+        ECMooncakeConnector,
+    )
 
 
 class AscendECMooncakeConnector(ECMooncakeConnector):

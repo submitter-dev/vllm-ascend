@@ -15,14 +15,9 @@ from vllm.distributed.ec_transfer.ec_connector.mooncake.metadata import (
     ECMooncakeConnectorMetadata,
     ECMooncakeWorkerMetadata,
 )
-from vllm.distributed.ec_transfer.ec_connector.mooncake_store_embedding.data import (
-    TensorSpec,
-    make_embedding_key,
-)
-from vllm.distributed.ec_transfer.ec_connector.mooncake_store_embedding.store_client import (
-    EmbeddingStoreOperationError,
-)
 from vllm.logger import logger
+
+from vllm_ascend.utils import vllm_version_is
 
 if TYPE_CHECKING:
     from vllm_ascend.distributed.ec_transfer.ec_connector.mooncake.store_backend import (
@@ -31,6 +26,24 @@ if TYPE_CHECKING:
     from vllm_ascend.distributed.ec_transfer.ec_connector.mooncake.store_client import (
         AscendMooncakeEmbeddingStoreClient,
     )
+
+if vllm_version_is("0.35.0"):
+    from importlib import import_module
+
+    _old_data = import_module("vllm.distributed.ec_transfer.ec_connector.mooncake_store_embedding.data")
+    _old_client = import_module("vllm.distributed.ec_transfer.ec_connector.mooncake_store_embedding.store_client")
+    globals().update({name: getattr(_old_data, name) for name in ("TensorSpec", "make_embedding_key")})
+    globals().update({name: getattr(_old_client, name) for name in ("EmbeddingStoreOperationError",)})
+else:
+    from vllm.distributed.ec_transfer.ec_connector.mooncake.store import (  # type: ignore[import-not-found]
+        store_client as _current_store_client,
+    )
+    from vllm.distributed.ec_transfer.ec_connector.mooncake.store.data import (  # type: ignore[import-not-found]
+        TensorSpec,
+        make_embedding_key,
+    )
+
+    EmbeddingStoreOperationError = _current_store_client.EmbeddingStoreOperationError
 
 _GetPayloadCallback = Callable[[dict[str, torch.Tensor]], list[Future[None]]]
 

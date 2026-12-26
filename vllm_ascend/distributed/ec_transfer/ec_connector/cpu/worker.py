@@ -15,6 +15,7 @@ from vllm.distributed.ec_transfer.ec_connector.cpu.worker import (
 from vllm.distributed.ec_transfer.ec_connector.cpu.worker.descriptor_buffers import DescriptorBuffers
 
 from vllm_ascend.cpu_binding import register_pinned_host_memory
+from vllm_ascend.utils import vllm_version_is
 
 if TYPE_CHECKING:
     from vllm.config import VllmConfig
@@ -54,6 +55,8 @@ class AscendECCPUWorker(ECCPUWorker):
 
     def __init__(self, vllm_config: VllmConfig) -> None:
         self._mmap_pinned = False
+        if not vllm_version_is("0.35.0"):
+            self._collect_stats = True
         try:
             super().__init__(vllm_config)
         except Exception:
@@ -79,10 +82,19 @@ class AscendECCPUWorker(ECCPUWorker):
         # must leave it alone (see cpu_binding.bind_memory).
         register_pinned_host_memory()
 
-    def _acquire_event(self) -> torch.npu.Event:
-        if self._event_pool:
-            return self._event_pool.pop()
-        return torch.npu.Event(enable_timing=True)
+    if vllm_version_is("0.35.0"):
+
+        def _acquire_event(self) -> torch.npu.Event:
+            if self._event_pool:
+                return self._event_pool.pop()
+            return torch.npu.Event(enable_timing=True)
+    else:
+
+        def _acquire_event(  # type: ignore[misc]
+            self, *, enable_timing: bool = True
+        ) -> torch.npu.Event:
+            pool = self._event_pool if enable_timing else self._sync_event_pool  # type: ignore[attr-defined]
+            return pool.pop() if pool else torch.npu.Event(enable_timing=enable_timing)
 
     def _submit_transfer(
         self,

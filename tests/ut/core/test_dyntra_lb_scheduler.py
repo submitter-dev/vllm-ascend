@@ -476,11 +476,11 @@ def test_dyntra_lb_v026_waits_for_paused_in_flight_output():
     )
 
     assert DyntraLBPolicyMixin._has_pending_deliverable_output(
-        scheduler,
+        scheduler,  # type: ignore[arg-type]
         paused_request,
     )
     assert not DyntraLBPolicyMixin._has_pending_deliverable_output(
-        scheduler,
+        scheduler,  # type: ignore[arg-type]
         normally_preempted_request,
     )
 
@@ -2006,6 +2006,9 @@ def test_dyntra_lb_pause_hides_lb_paused_req_from_connectors(monkeypatch):
             return SimpleNamespace(preempted_req_ids=scheduler_output.preempted_req_ids)
 
         def take_unavailable_requests(self):
+            return ()
+
+        def take_evictable_items(self):
             return ()
 
         def take_events(self):

@@ -951,6 +951,8 @@ class BalanceScheduler(Scheduler):
                     for mm_hash, size in running_encoder_evictions.get(request.request_id, ())
                 }
             )
+        if not vllm_version_is("0.35.0") and self.ec_connector is not None:
+            self.encoder_cache_manager.evict_unreferenced(self.ec_connector.take_evictable_items())
 
         # Check if the scheduling constraints are satisfied.
         total_num_scheduled_tokens = sum(num_scheduled_tokens.values())

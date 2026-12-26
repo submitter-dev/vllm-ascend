@@ -152,8 +152,7 @@ class TestTokenDispatcherWithMC2(TestBase):
         )
         self.mock_skip_allreduce = self.skip_allreduce_patch.start()
 
-        kwargs = {"with_quant": False, "top_k": 8, "num_experts": 128}
-        self.dispatcher = TokenDispatcherWithMC2(**kwargs)
+        self.dispatcher = TokenDispatcherWithMC2(with_quant=False, top_k=8, num_experts=128)
 
     def tearDown(self):
         self.config_patcher.stop()
@@ -297,7 +296,6 @@ class TestTokenDispatcherWithMC2(TestBase):
         topk_weights = torch.randn(10, 1)
         topk_ids = torch.randint(0, 8, (10, 1))
         expert_map = torch.tensor([0, 1, 2, 3, 4, 5, 6, 7])
-        self.dispatcher.enable_dispatch_v2 = True
 
         with patch(
             "torch_npu.npu_moe_distribute_dispatch_v2",
@@ -320,7 +318,6 @@ class TestTokenDispatcherWithMC2(TestBase):
         topk_weights = torch.randn(10, 1)
         topk_ids = torch.randint(0, 8, (10, 1))
         expert_map = torch.tensor([0, 1, 2, 3, 4, 5, 6, 7])
-        self.dispatcher.enable_dispatch_v2 = True
 
         token_dispatch_input = build_token_dispatch_input_fixture(
             hidden_states=hidden_states,
@@ -387,7 +384,6 @@ class TestTokenDispatcherWithMC2(TestBase):
         )
 
         self.dispatcher.need_extra_args = True
-        self.dispatcher.enable_dispatch_v2 = True
         self.dispatcher.moe_expert_num = len(expert_map)
         kwargs = self.dispatcher.get_combine_mc_kwargs(hidden_states, combine_metadata)
         self.assertIn("tp_send_counts", kwargs)
@@ -485,7 +481,6 @@ class TestTokenDispatcherWithMC2(TestBase):
         self.assertEqual(kwargs["quant_mode"], 4)
         self.assertIn("y_dtype", kwargs)
         self.assertNotEqual(kwargs["y_dtype"], torch.float8_e4m3fn)
-        self.dispatcher.enable_dispatch_v2 = True
 
         with patch(
             "torch_npu.npu_moe_distribute_dispatch_v2",
@@ -802,6 +797,13 @@ class TestTokenDispatcherWithAll2AllV(TestBase):
         self.mock_ep_group_prop = patcher1.start()
         self.mock_ep_rank_prop = patcher2.start()
         self.mock_ep_size_prop = patcher3.start()
+
+        patcher_ctx = patch(
+            "vllm_ascend.ops.fused_moe.token_dispatcher._EXTRA_CTX",
+            SimpleNamespace(in_profile_run=False),
+        )
+        patcher_ctx.start()
+        self.addCleanup(patcher_ctx.stop)
 
         # TokenDispatcherWithAll2AllV obtains the local rank while building
         # the HCCL group name.  A MagicMock group alone is not sufficient on

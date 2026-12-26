@@ -4,6 +4,7 @@
 
 import asyncio
 from dataclasses import dataclass, field
+from functools import partial
 from types import SimpleNamespace
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock
@@ -196,6 +197,10 @@ def _call_preprocess_chat(serving: Any, request: ChatCompletionRequest, default_
         from vllm.renderers.types import ChatTemplateConfig
 
         serving.renderer.chat_template_config = ChatTemplateConfig(default_chat_template_kwargs=default_kwargs)
+    for method_name in ("_validate_and_resolve_chat_params", "effective_chat_params", "_preprocess_chat"):
+        method = getattr(OnlineRenderer, method_name, None)
+        if method is not None and not hasattr(serving, method_name):
+            setattr(serving, method_name, partial(method, serving))
     return asyncio.run(OnlineRenderer.preprocess_chat(serving, request, request.messages))
 
 
@@ -287,10 +292,11 @@ def test_apply_chat_template_normalizes_and_filters_kwargs(tok_cls, chat_kwargs,
     ],
 )
 def test_apply_chat_template_rejects_invalid_inputs(tok_cls, kwargs, match) -> None:
+    kwargs = dict(kwargs)
+    chat_template = kwargs.pop("chat_template", None)
+    params = ChatParams(chat_template=chat_template, chat_template_kwargs=kwargs)
     with pytest.raises(VLLMValidationError, match=match):
-        _make_renderer(tok_cls())._apply_chat_template(
-            [{"role": "user", "content": "hi"}], ChatParams(chat_template_kwargs=kwargs)
-        )
+        _make_renderer(tok_cls())._apply_chat_template([{"role": "user", "content": "hi"}], params)
 
 
 @pytest.mark.parametrize(

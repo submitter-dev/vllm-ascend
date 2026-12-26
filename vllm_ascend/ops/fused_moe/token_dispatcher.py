@@ -30,7 +30,7 @@ from vllm.distributed.parallel_state import get_ep_group
 from vllm.model_executor.layers.fused_moe.all2all_utils import get_ep_all2all_manager
 
 from vllm_ascend.ascend_config import get_ascend_config
-from vllm_ascend.ascend_forward_context import get_mc2_tokens_capacity, get_standard_mc2_capacity
+from vllm_ascend.ascend_forward_context import _EXTRA_CTX, get_mc2_tokens_capacity, get_standard_mc2_capacity
 from vllm_ascend.device.device_op import DeviceOperator
 from vllm_ascend.device.hardware_profile import HardwareCapability, get_current_hardware_profile
 from vllm_ascend.distributed.parallel_state import get_mc2_group
@@ -711,12 +711,22 @@ class TokenDispatcherWithAll2AllV(MoETokenDispatcher[MoEAllToAllCombineMetadata]
         )
 
     def _preprocess(self, topk_ids: torch.Tensor):
-        """Build AllToAllV dispatch metadata without blocking in this method.
+        """Build AllToAllV dispatch metadata.
 
-        The caller must synchronize ``splits_copy_done`` after enqueueing any
-        independent device work and before reading the staging tensors.
+        Split D2H copies are asynchronous on the inference path and complete
+        synchronously during the memory-profile run, where the async copy
+        stream can stall the first dispatch.
         """
-        num_local_tokens_per_expert = torch.histc(topk_ids, bins=self.num_experts, min=0, max=self.num_experts)
+        num_local_tokens_per_expert = (
+            torch.histc(
+                topk_ids.to(torch.float32),
+                bins=self.num_experts,
+                min=0,
+                max=self.num_experts,
+            )
+            .long()
+            .view(1, -1)
+        )
 
         ep_size = self.ep_size
         num_out_tokens = topk_ids.numel()
@@ -739,8 +749,12 @@ class TokenDispatcherWithAll2AllV(MoETokenDispatcher[MoEAllToAllCombineMetadata]
         num_tokens_per_local_expert = num_global_tokens_per_local_expert.sum(axis=0)
 
         input_splits_cpu, output_splits_cpu, splits_copy_done = self._get_split_copy_state(input_splits_dev.dtype)
-        input_splits_cpu.copy_(input_splits_dev, non_blocking=True)
-        output_splits_cpu.copy_(output_splits_dev, non_blocking=True)
+        if _EXTRA_CTX.in_profile_run:
+            input_splits_cpu.copy_(input_splits_dev)
+            output_splits_cpu.copy_(output_splits_dev)
+        else:
+            input_splits_cpu.copy_(input_splits_dev, non_blocking=True)
+            output_splits_cpu.copy_(output_splits_dev, non_blocking=True)
         splits_copy_done.record()
 
         return (

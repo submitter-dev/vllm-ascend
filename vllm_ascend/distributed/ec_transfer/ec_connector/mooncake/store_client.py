@@ -9,22 +9,9 @@ from collections.abc import Callable, Mapping
 from concurrent.futures import Future, ThreadPoolExecutor
 from contextlib import contextmanager
 from functools import partial
-from typing import Any
+from typing import Any, TypeAlias
 
 import torch
-from vllm.distributed.ec_transfer.ec_connector.mooncake_store_embedding.data import (
-    TensorSpec,
-)
-from vllm.distributed.ec_transfer.ec_connector.mooncake_store_embedding.store_client import (
-    _MOONCAKE_TENSOR_HEADER,
-    _SAFE_PUT_REJECTIONS,
-    EmbeddingStoreError,
-    EmbeddingStoreOperationError,
-    MooncakeEmbeddingStoreClient,
-    _batch_get_completed_safely,
-    _encode_mooncake_tensor_metadata,
-    _validate_mooncake_tensor_metadata,
-)
 from vllm.logger import logger
 from vllm.utils.math_utils import round_up
 
@@ -33,6 +20,45 @@ from vllm_ascend.distributed.ec_transfer.ec_connector.mooncake.memory import (
     AscendStagedSources,
     SafeP2PDeliveryError,
 )
+from vllm_ascend.utils import vllm_version_is
+
+if vllm_version_is("0.35.0"):
+    from importlib import import_module
+
+    _old_data = import_module("vllm.distributed.ec_transfer.ec_connector.mooncake_store_embedding.data")
+    _old_client = import_module("vllm.distributed.ec_transfer.ec_connector.mooncake_store_embedding.store_client")
+    globals().update({name: getattr(_old_data, name) for name in ("TensorSpec",)})
+    globals().update(
+        {
+            name: getattr(_old_client, name)
+            for name in (
+                "_MOONCAKE_TENSOR_HEADER",
+                "_SAFE_PUT_REJECTIONS",
+                "EmbeddingStoreError",
+                "EmbeddingStoreOperationError",
+                "MooncakeEmbeddingStoreClient",
+                "_batch_get_completed_safely",
+                "_encode_mooncake_tensor_metadata",
+                "_validate_mooncake_tensor_metadata",
+            )
+        }
+    )
+else:
+    from vllm.distributed.ec_transfer.ec_connector.mooncake.store import (  # type: ignore[import-not-found]
+        store_client as _current_store_client,
+    )
+    from vllm.distributed.ec_transfer.ec_connector.mooncake.store.data import (  # type: ignore[import-not-found]
+        TensorSpec,
+    )
+
+    _MOONCAKE_TENSOR_HEADER = _current_store_client._MOONCAKE_TENSOR_HEADER
+    _SAFE_PUT_REJECTIONS = _current_store_client._SAFE_PUT_REJECTIONS
+    EmbeddingStoreError = _current_store_client.EmbeddingStoreError
+    EmbeddingStoreOperationError = _current_store_client.EmbeddingStoreOperationError
+    MooncakeEmbeddingStoreClient: TypeAlias = _current_store_client.MooncakeEmbeddingStoreClient
+    _batch_get_completed_safely = _current_store_client._batch_get_completed_safely
+    _encode_mooncake_tensor_metadata = _current_store_client._encode_mooncake_tensor_metadata
+    _validate_mooncake_tensor_metadata = _current_store_client._validate_mooncake_tensor_metadata
 
 _PROCESS_LIFETIME_STORE_OWNERS: list[tuple[Any, Any]] = []
 
