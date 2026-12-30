@@ -58,7 +58,7 @@ class TestPPSequenceParallelTransport(unittest.TestCase):
                             distributed_executor_backend="mp",
                         )
                     )
-                    worker.log_memory_stats = MagicMock()  # type: ignore[method-assign]
+                    worker.log_memory_stats = MagicMock()
                     worker._pp_transport = HcclTransport(worker.vllm_config)
                     worker.profiler = None
                     output = IntermediateTensors({"hidden_states": torch.ones(2, 4)})
@@ -308,13 +308,13 @@ class TestNPUWorker(TestBase):
             rl_config=SimpleNamespace(enabled=True, sleep_mode_extra_cleanup=True)
         )
         with patch.object(NPUWorker, "__init__", lambda x, **kwargs: None):
-            worker = NPUWorker()  # type: ignore[call-arg]
+            worker = NPUWorker()
         worker.model_runner = MagicMock()
         _attach_sleep_backend(worker)
 
         worker.sleep()
 
-        worker.sleep_wakeup_manager.sleep.assert_called_once_with()  # type: ignore[attr-defined]
+        worker.sleep_wakeup_manager.sleep.assert_called_once_with()
         self.assertTrue(worker._extra_cleanup_pending)
         mock_allocator_class.get_instance.return_value.sleep.assert_called_once_with(
             ("weights", "runtime", "cudagraph"), set()
@@ -337,7 +337,7 @@ class TestNPUWorker(TestBase):
         mock_global_te.disconnect_all_peers.side_effect = lambda: order.append("disconnect")
 
         with patch.object(NPUWorker, "__init__", lambda x, **kwargs: None):
-            worker = NPUWorker()  # type: ignore[call-arg]
+            worker = NPUWorker()
         worker.disconnect_kv_transfer_peers()
 
         self.assertEqual(order, ["drain", "disconnect"])
@@ -355,7 +355,7 @@ class TestNPUWorker(TestBase):
         get_group.return_value = connector
 
         with patch.object(NPUWorker, "__init__", lambda x, **kwargs: None):
-            worker = NPUWorker()  # type: ignore[call-arg]
+            worker = NPUWorker()
         with self.assertRaisesRegex(RuntimeError, "send queue stuck"):
             worker.disconnect_kv_transfer_peers()
         mock_global_te.disconnect_all_peers.assert_not_called()
@@ -397,7 +397,7 @@ class TestNPUWorker(TestBase):
         )
 
         with patch.object(NPUWorker, "__init__", lambda x, **kwargs: None):
-            worker = NPUWorker()  # type: ignore[call-arg]
+            worker = NPUWorker()
         worker.model_runner = SimpleNamespace(
             model=target_model,
             drafter=SimpleNamespace(model=draft_model),
@@ -462,7 +462,7 @@ class TestNPUWorker(TestBase):
 
         # Create worker mock
         with patch.object(NPUWorker, "__init__", lambda x, **kwargs: None):
-            worker = NPUWorker()  # type: ignore[call-arg]
+            worker = NPUWorker()
             worker.local_rank = 0
             worker.model_config = MagicMock()
             worker.model_config.seed = 42
@@ -524,7 +524,7 @@ class TestNPUWorker(TestBase):
             patch("vllm_ascend.worker.v2.utils.torch_cuda_wrapper", wrapper),
             patch("vllm.v1.worker.mm_encoder_model_runner.MMEncoderModelRunner") as mm_encoder_runner,
         ):
-            worker = NPUWorker()  # type: ignore[call-arg]
+            worker = NPUWorker()
             worker.vllm_config = SimpleNamespace(is_mm_encoder_only=True)
             worker.rank = 1
 
@@ -558,7 +558,7 @@ class TestNPUWorker(TestBase):
             torch_profiler_dir="/path/to/traces",
         )
         with patch.object(NPUWorker, "__init__", lambda x, **kwargs: None):
-            worker = NPUWorker()  # type: ignore[call-arg]
+            worker = NPUWorker()
             worker.profiler_config = profiler_config
             worker.rank = 0
             mock_profiler = MagicMock()
@@ -577,7 +577,7 @@ class TestNPUWorker(TestBase):
 
         # Create worker mock - profiler_config indicates profiling disabled
         with patch.object(NPUWorker, "__init__", lambda x, **kwargs: None):
-            worker = NPUWorker()  # type: ignore[call-arg]
+            worker = NPUWorker()
             worker.profiler = None
             worker.profiler_config = ProfilerConfig(profiler=None, torch_profiler_dir="")
 
@@ -599,7 +599,7 @@ class TestNPUWorker(TestBase):
         vllm_config_mock.profiler_config = profiler_config
 
         with patch.object(NPUWorker, "__init__", lambda x, **kwargs: None):
-            worker = NPUWorker()  # type: ignore[call-arg]
+            worker = NPUWorker()
             worker.profiler_config = profiler_config
             worker.profiler = None
             worker.rank = 0
@@ -629,7 +629,7 @@ class TestNPUWorker(TestBase):
 
         with patch("vllm_ascend.worker.worker.TorchNPUProfilerWrapper") as mock_profiler_wrapper:
             with patch.object(NPUWorker, "__init__", lambda x, **kwargs: None):
-                worker = NPUWorker()  # type: ignore[call-arg]
+                worker = NPUWorker()
                 worker.profiler_config = profiler_config
                 worker.profiler = None
                 worker.rank = 0
@@ -656,7 +656,7 @@ class TestNPUWorker(TestBase):
             torch_profiler_dir="/path/to/traces",
         )
         with patch.object(NPUWorker, "__init__", lambda x, **kwargs: None):
-            worker = NPUWorker()  # type: ignore[call-arg]
+            worker = NPUWorker()
             worker.profiler_config = profiler_config
             worker.profiler = None
             worker.rank = 0
@@ -687,7 +687,7 @@ class TestNPUWorker(TestBase):
         )
 
         with patch.object(NPUWorker, "__init__", lambda x, **kwargs: None):
-            worker = NPUWorker()  # type: ignore[call-arg]
+            worker = NPUWorker()
             worker.profiler_config = profiler_config
             worker.profiler = None
 
@@ -708,7 +708,7 @@ class TestNPUWorker(TestBase):
         worker = NPUWorker.__new__(NPUWorker)
 
         self.assertEqual(
-            worker._apply_kv_offload_decode_memory_constraints(1234.9),  # type: ignore[arg-type]
+            worker._apply_kv_offload_decode_memory_constraints(1234.9),
             1234,
         )
         mock_plan_memory.assert_not_called()
@@ -769,7 +769,7 @@ class TestNPUWorker(TestBase):
         )
         worker = NPUWorker.__new__(NPUWorker)
         worker.vllm_config = MagicMock()
-        worker.get_kv_cache_spec = MagicMock(return_value={"layer": MagicMock()})  # type: ignore[method-assign]
+        worker.get_kv_cache_spec = MagicMock(return_value={"layer": MagicMock()})
 
         with patch("vllm_ascend.worker.worker.plan_sparse_kv_offload_memory") as mock_plan_memory:
             mock_plan_memory.return_value = SimpleNamespace(
@@ -802,8 +802,8 @@ class TestNPUWorker(TestBase):
         worker.parallel_config = SimpleNamespace(data_parallel_size=2)
         worker.vllm_config = MagicMock(attention_config=AttentionConfig(), kv_transfer_config=None)
         worker.init_snapshot = SimpleNamespace(free_memory=16384)
-        worker._reserve_hisparse_alignment_budget = MagicMock(return_value=6144)  # type: ignore[method-assign]
-        worker._apply_kv_offload_decode_memory_constraints = MagicMock(return_value=4096)  # type: ignore[method-assign]
+        worker._reserve_hisparse_alignment_budget = MagicMock(return_value=6144)
+        worker._apply_kv_offload_decode_memory_constraints = MagicMock(return_value=4096)
 
         # Capture the active vLLM config while profile_run() executes, so we can
         # verify the fast path runs it inside set_current_vllm_config().
@@ -832,8 +832,8 @@ class TestNPUWorker(TestBase):
         worker.vllm_config = MagicMock(attention_config=AttentionConfig(), kv_transfer_config=None)
         worker.init_snapshot = SimpleNamespace(free_memory=16384)
         worker.model_runner = MagicMock()
-        worker._reserve_hisparse_alignment_budget = MagicMock(return_value=6144)  # type: ignore[method-assign]
-        worker._apply_kv_offload_decode_memory_constraints = MagicMock(return_value=4096)  # type: ignore[method-assign]
+        worker._reserve_hisparse_alignment_budget = MagicMock(return_value=6144)
+        worker._apply_kv_offload_decode_memory_constraints = MagicMock(return_value=4096)
         # The KVPP plan consumes physical bytes and returns a block count;
         # the worker advertises the corresponding logical cache bytes.
         plan = SimpleNamespace(
@@ -843,7 +843,7 @@ class TestNPUWorker(TestBase):
                 "layer1": SimpleNamespace(page_size_bytes=32),
             },
         )
-        worker._kvpp_cache_allocation_plan = plan  # type: ignore[assignment]
+        worker._kvpp_cache_allocation_plan = plan
 
         self.assertEqual(worker.determine_available_memory(), 8 * (64 + 32))
         self.assertEqual(worker.available_kv_cache_memory_bytes, 4096)
@@ -900,7 +900,7 @@ class TestNPUWorker(TestBase):
                 mock_torch_memory_stats.return_value = {"allocated_bytes.all.peak": raw_peak}
 
                 with patch.object(NPUWorker, "__init__", lambda x, **kwargs: None):
-                    worker = NPUWorker()  # type: ignore[call-arg]
+                    worker = NPUWorker()
                     worker._kvpp_cache_allocation_plan = None
                     worker.vllm_config = MagicMock(attention_config=AttentionConfig(), kv_transfer_config=None)
                     worker.init_snapshot = MagicMock(free_memory=init_free, total_memory=10000)
@@ -912,7 +912,7 @@ class TestNPUWorker(TestBase):
                     worker.cache_config.gpu_memory_utilization = gpu_util
                     worker.cache_config.kv_cache_memory_bytes = None
                     worker.device = "npu:0"
-                    worker._apply_kv_offload_decode_memory_constraints = MagicMock(  # type: ignore[method-assign]
+                    worker._apply_kv_offload_decode_memory_constraints = MagicMock(
                         wraps=worker._apply_kv_offload_decode_memory_constraints
                     )
 
@@ -940,7 +940,7 @@ class TestNPUWorker(TestBase):
             mock_ascend_config.msmonitor_use_daemon = False
             mock_get_ascend_config.return_value = mock_ascend_config
 
-            worker = NPUWorker()  # type: ignore[call-arg]
+            worker = NPUWorker()
             worker.model_runner = MagicMock()
             worker.vllm_config = MagicMock()
             worker.vllm_config.parallel_config = MagicMock()
@@ -985,7 +985,7 @@ class TestNPUWorker(TestBase):
             mock_ascend_config.msmonitor_use_daemon = False
             mock_get_ascend_config.return_value = mock_ascend_config
 
-            worker = NPUWorker()  # type: ignore[call-arg]
+            worker = NPUWorker()
             worker.model_runner = MagicMock()
             worker.vllm_config = MagicMock()
             worker.vllm_config.parallel_config = MagicMock()
@@ -1030,7 +1030,7 @@ class TestNPUWorker(TestBase):
 
         # Create worker mock
         with patch.object(NPUWorker, "__init__", lambda x, **kwargs: None):
-            worker = NPUWorker()  # type: ignore[call-arg]
+            worker = NPUWorker()
             worker.model_runner = MagicMock()
             worker.vllm_config = MagicMock()
             worker.vllm_config.parallel_config = MagicMock()
@@ -1086,7 +1086,7 @@ class TestNPUWorker(TestBase):
             mock_ascend_config.msmonitor_use_daemon = False
             mock_get_ascend_config.return_value = mock_ascend_config
 
-            worker = NPUWorker()  # type: ignore[call-arg]
+            worker = NPUWorker()
             worker.model_runner = MagicMock()
             worker.vllm_config = MagicMock()
             worker.vllm_config.parallel_config = MagicMock()
@@ -1121,7 +1121,7 @@ class TestNPUWorker(TestBase):
 
         # Create worker mock
         with patch.object(NPUWorker, "__init__", lambda x, **kwargs: None):
-            worker = NPUWorker()  # type: ignore[call-arg]
+            worker = NPUWorker()
             worker.model_runner = MagicMock()
             worker.vllm_config = MagicMock()
             worker.vllm_config.model_config = MagicMock()
@@ -1157,7 +1157,7 @@ class TestNPUWorker(TestBase):
         from vllm_ascend.worker.worker import NPUWorker
 
         with patch.object(NPUWorker, "__init__", lambda x, **kwargs: None):
-            worker = NPUWorker()  # type: ignore[call-arg]
+            worker = NPUWorker()
             worker.model_runner = MagicMock()
             worker.vllm_config = MagicMock()
             worker.vllm_config.model_config.enable_sleep_mode = False
@@ -1219,7 +1219,7 @@ class TestNPUWorker(TestBase):
                     patch.object(kw_module, "kernel_warmup") as mock_kernel_warmup,
                     patch("vllm_ascend.worker.worker.freeze_gc_heap"),
                 ):
-                    worker = NPUWorker()  # type: ignore[call-arg]
+                    worker = NPUWorker()
                     worker.model_runner = MagicMock()
                     # Warmup would add one logger.info; this test counts them.
                     worker.model_runner.supports_v2_triton_warmup.return_value = False
@@ -1281,7 +1281,7 @@ class TestNPUWorker(TestBase):
             mock_get_ascend_config.return_value.enable_cpu_binding = False
             mock_get_hardware_profile.return_value.supports.return_value = False
 
-            worker = NPUWorker()  # type: ignore[call-arg]
+            worker = NPUWorker()
             worker.model_runner = MagicMock()
             worker.model_runner.model_memory_usage = model_memory
             worker.model_runner.capture_model.return_value = npugraph_memory
@@ -1329,7 +1329,7 @@ class TestNPUWorker(TestBase):
 
         # Create worker mock
         with patch.object(NPUWorker, "__init__", lambda x, **kwargs: None):
-            worker = NPUWorker()  # type: ignore[call-arg]
+            worker = NPUWorker()
             worker._kvpp_cache_allocation_plan = None
             worker.model_runner = MagicMock()
             worker.vllm_config = MagicMock()
@@ -1432,7 +1432,7 @@ class TestNPUWorker(TestBase):
 
         # Create worker mock
         with patch.object(NPUWorker, "__init__", lambda x, **kwargs: None):
-            worker = NPUWorker()  # type: ignore[call-arg]
+            worker = NPUWorker()
             worker._kvpp_cache_allocation_plan = None
             worker.model_runner = MagicMock()
             worker.vllm_config = MagicMock()
@@ -1508,8 +1508,8 @@ class TestNPUWorker(TestBase):
             patch("vllm.v1.worker.gpu_worker.has_kv_transfer_group", return_value=False),
             patch("vllm_ascend.worker.v2.kv_connector.maybe_wrap_c8_v_scale_connector"),
         ):
-            worker = NPUWorker()  # type: ignore[call-arg]
-            worker._kvpp_cache_allocation_plan = kvpp_plan  # type: ignore[assignment]
+            worker = NPUWorker()
+            worker._kvpp_cache_allocation_plan = kvpp_plan
             worker.model_runner = MagicMock()
             worker.model_runner.initialize_kv_cache.side_effect = fake_init_kv_cache
             worker.vllm_config = MagicMock()
@@ -1550,8 +1550,8 @@ class TestNPUWorker(TestBase):
             patch("vllm_ascend.worker.worker.apply_layerwise_kv_cache_plan", return_value=raw_config),
             patch("vllm.v1.worker.gpu_worker.ensure_kv_transfer_initialized") as mock_transfer,
         ):
-            worker = NPUWorker()  # type: ignore[call-arg]
-            worker._kvpp_cache_allocation_plan = SimpleNamespace(kvpp_rank=0)  # type: ignore[assignment]
+            worker = NPUWorker()
+            worker._kvpp_cache_allocation_plan = SimpleNamespace(kvpp_rank=0)
             worker.model_runner = MagicMock()
             worker.vllm_config = MagicMock()
             worker.vllm_config.speculative_config = None
@@ -1574,7 +1574,7 @@ class TestNPUWorker(TestBase):
         from vllm_ascend.worker.worker import NPUWorker
 
         with patch.object(NPUWorker, "__init__", lambda x, **kwargs: None):
-            worker = NPUWorker()  # type: ignore[call-arg]
+            worker = NPUWorker()
             worker._kvpp_cache_allocation_plan = None
             worker.model_runner = MagicMock(speculator=None)
             worker.vllm_config = MagicMock()
@@ -1665,7 +1665,7 @@ class TestNPUWorker(TestBase):
         from vllm_ascend.worker.worker import NPUWorker
 
         with patch.object(NPUWorker, "__init__", lambda x, **kwargs: None):
-            worker = NPUWorker()  # type: ignore[call-arg]
+            worker = NPUWorker()
             worker.vllm_config = MagicMock()
             worker.vllm_config.load_config.release_weight_page_cache = False
             worker._kv_cache_reclaimable = False
